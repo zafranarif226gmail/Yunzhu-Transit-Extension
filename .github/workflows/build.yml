@@ -1,32 +1,46 @@
 name: Build
-on: [ pull_request, push ]
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
 
 jobs:
   build:
-    strategy:
-      fail-fast: false
-      matrix:
-        minecraft: [ 1.16.5, 1.17.1, 1.18.2, 1.19.2, 1.19.4, 1.20.1, 1.20.4 ]
-    #runs-on: self-hosted
     runs-on: ubuntu-22.04
+
     steps:
       - name: Checkout repository
-        uses: actions/checkout@main
-      - name: Setup JDK 17
-        uses: actions/setup-java@main
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 25
+        uses: actions/setup-java@v4
         with:
-          java-version: 17
-          distribution: 'zulu'
-      - name: Make gradle wrapper executable
+          java-version: '25'
+          distribution: temurin
+
+      - name: Make Gradle wrapper executable
         run: chmod +x ./gradlew
+
+      - name: Check Gradle tasks
+        run: ./gradlew tasks --all
+
       - name: Setup Fabric files
-        run: ./gradlew fabric:setupFiles -PminecraftVersion="${{ matrix.minecraft }}"
-      - name: Setup Forge files
-        run: ./gradlew forge:setupFiles -PminecraftVersion="${{ matrix.minecraft }}"
-      - name: Build ${{ matrix.minecraft }}
-        run: ./gradlew build -PminecraftVersion="${{ matrix.minecraft }}" --no-daemon
-      - name: Capture release artifacts
-        uses: actions/upload-artifact@main
+        run: ./gradlew fabric:setupFiles -PminecraftVersion="26.3"
+
+      - name: Build Fabric 26.3
+        run: ./gradlew :fabric:build -PminecraftVersion="26.3" --no-daemon --stacktrace
+
+      - name: Find generated JAR
+        run: |
+          find . -type f -path "*/build/libs/*.jar" \
+            ! -name "*-sources.jar" \
+            ! -name "*-javadoc.jar"
+
+      - name: Upload Fabric JAR
+        uses: actions/upload-artifact@v4
         with:
-          name: Fabric and Forge ${{ matrix.minecraft }}
-          path: build/release/
+          name: Yunzhu-Transit-Extension-Fabric-26.3
+          path: fabric/build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 30
